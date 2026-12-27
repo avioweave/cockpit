@@ -9,6 +9,8 @@ how big the dashboard is and which gauges go where (the classic "six pack", a co
 row for a wide screen...) in a small JSON config, then feed it plain numbers (airspeed, altitude, heading...) and the
 needles move. Plain JavaScript modules, no dependencies, no build step.
 
+**Live demo:** https://lewismoten.github.io/avioweave-cockpit/ (any current browser; nothing to install)
+
 > Status: 0.1.0. Eleven gauges, five ready-made layouts, a demo with a pretend flight. Tested with unit tests and a
 > headless browser test (see Tests). It draws pictures of instruments for games and simulators; it is **not** for
 > real navigation.
@@ -22,7 +24,8 @@ cockpit components into a unified experience.
 
 ## Try the demo
 
-Open `index.html` through any web server (static files, relative paths):
+Open the [live demo](https://lewismoten.github.io/avioweave-cockpit/), or run it yourself: open `index.html`
+through any web server (static files, relative paths):
 
 ```sh
 python3 -m http.server 8000     # then open http://localhost:8000/
@@ -34,6 +37,9 @@ A pretend airplane starts its engine, takes off, climbs to 3,000 feet, makes a f
 starts over. (It runs 4x faster than real time; the Speed box changes that.) On the page you can:
 
 - **Pick a layout**: Six pack, Trainer (six pack + engine), Compact (big attitude), Single gauge, Wide panel.
+- **Change the grid**: type a number of *Columns* (the rows then grow to fit) or *Rows*; pick a gauge and press
+  *Add gauge* (it goes into the first free cell); click a gauge and press *Remove selected*. Asking for too few
+  rows shows the library's plain error message and keeps the dashboard as it was.
 - **Click a gauge** to read what it shows, why a pilot cares and how to read it, with its live numbers.
 - **Drag a gauge onto another** to swap them (mouse, pen or finger).
 - **Resize**: type a width and height and press *Set size*, or press *Fit page width* and then drag the bottom-right
@@ -45,6 +51,19 @@ Add `?preset=compact` (or `trainer`, `single`, `wide`) to the address to start w
 | Trainer | Compact | Wide |
 | --- | --- | --- |
 | ![Trainer layout](docs/cockpit-trainer.png) | ![Compact layout](docs/cockpit-compact.png) | ![Wide layout](docs/cockpit-wide.png) |
+
+## Install
+
+The package name is **`@lewismoten/avioweave-cockpit`**. It is plain ES modules with no build step, so you can
+also copy the `src/` folder into your project, or install straight from GitHub (it is not on the npm registry):
+
+```sh
+npm install github:lewismoten/avioweave-cockpit
+```
+
+```js
+import { mount, PRESETS } from '@lewismoten/avioweave-cockpit';
+```
 
 ## Put a dashboard on your page
 
@@ -191,6 +210,8 @@ indicator (which way it is going). Pilots learn to sweep their eyes across them 
   inch). Reads `state.oilTemp` and `state.oilPressure`.
 - **Why it matters:** oil keeps the engine from wearing itself out. Pressure should come up within seconds of
   starting; temperature rises slowly, often over minutes. Green is normal, red marks the limits.
+- **How to read it:** two small meters in one dial, each with its lowest and highest value at the ends of its scale
+  (50 to 250 °F on top, 0 to 120 psi below by default). The needle should sit in the green.
 - **Options:** `temp` and `pressure`, each `{ min, max, arcs, lines }`.
 
 #### Flaps: `flaps`
@@ -279,6 +300,12 @@ are fewer gauges) and `rows` down (rows grow to fit when you leave them out). `g
 A config that can't work (unknown gauge, two gauges in one cell, too many gauges for the rows) throws a
 `ConfigError` that says exactly what is wrong, and `setConfig()` keeps the old dashboard.
 
+**Small gauges.** Gauges scale to any box. When a gauge is drawn small, its fine print (for example "NO PITCH
+INFORMATION" or "VERTICAL SPEED") is left out rather than drawn as an unreadable smudge; the numbers and main words
+always stay. Labels sit where the needles rarely go in everyday flying (the airspeed words in the upper left, the
+vertical speed words on the right), and the two small meters in the fuel and oil gauges keep their labels clear of
+each other's needles.
+
 **Presets.** `PRESETS['six-pack']`, `PRESETS.trainer`, `PRESETS.compact`, `PRESETS.single` and `PRESETS.wide` are
 ordinary config objects in `src/presets.js`. Copy one and change it.
 
@@ -343,7 +370,8 @@ so drawing code never deals with pixels. Angles are clock angles in degrees: 0 =
   - `state`, `config` (normalized), `layout` (pixel boxes), `canvases`, `root` (the `div.avw-cockpit`)
 - Pure helpers (no DOM, used by the tests): `normalizeConfig`, `computeLayout`, `placeGauges`, `dashboardSize`,
   `swapGauges`, `parseAspect`, `mergeState`, `mergeOptions`, `drawGauge(ctx, w, h, type, state, options)`.
-- `GAUGES` (all registered gauges), `registerGauge(gauge)`, `PRESETS`, `DEFAULT_STATE`, `dial` (drawing helpers).
+- `GAUGES` (all registered gauges), `registerGauge(gauge)`, `PRESETS`, `DEFAULT_STATE`, `dial` (drawing helpers),
+  `VERSION` (same as package.json).
 
 `drawGauge()` works on any 2D canvas context, so you can also paint a single gauge into your own canvas (for
 example a texture inside a 3D cockpit) without `mount()`.
@@ -353,7 +381,7 @@ example a texture inside a 3D cockpit) without `mount()`.
 ```
 index.html            the demo page
 demo/
-  main.js             wires the demo: presets, size, JSON editor, pretend flight
+  main.js             wires the demo: presets, grid and size controls, JSON editor, pretend flight
   sim.js              the pretend flight (targets per phase, values glide toward them)
   drag.js             drag a gauge onto another to swap; click to select
   explain.js          the "click a gauge" card
@@ -374,6 +402,7 @@ test/
   fake-canvas.mjs     a pretend 2D context that records drawing calls
   browser-demo.mjs    the demo in headless Chromium: pixels, presets, resize, drag, JSON
 docs/                 screenshots for this README
+package.json          npm name @lewismoten/avioweave-cockpit, "npm test" runs the unit tests
 ```
 
 ## Browser support
@@ -397,20 +426,22 @@ engineered. All arc numbers in the defaults are made up for a generic trainer, n
   ball"). US government work, public domain. Read 2026-12-27.
 - Same handbook, **Chapter 7: Aircraft Systems** (tachometer and its green arc, oil pressure and oil temperature
   gauges, fuel gauges' accuracy only at empty) and **Chapter 6: Flight Controls** (flaps).
-- Lewis Moten, **AvioWeave Flight Instrument Panel** demo gauges (MIT, same author): the drawing style of the
-  round dials.
+- **AvioWeave Flight Instrument Panel** demo gauges (MIT, same author and family,
+  https://github.com/lewismoten/avioweave-instrument-panel): the drawing style of the round dials.
 - The turn rate in the demo's pretend flight uses the textbook physics of a coordinated turn
   (turn rate = g × tan(bank) / speed).
 
 ## Tests
 
 ```sh
-node --test test/                 # library, layout and pretend flight (no browser)
+node --test test/                 # library, layout and pretend flight, no browser (same as npm test)
 node test/browser-demo.mjs URL    # the demo page in headless Chromium with Playwright (prints N passed, M failed)
 ```
 
 The browser test needs Playwright (`require('playwright')`; set `NODE_PATH` to a folder that has it) and a static
 server, for example `python3 -m http.server 8765` and `node test/browser-demo.mjs http://127.0.0.1:8765/ shots/`.
+It also saves screenshots there, including `gauge-sheet.png`: every gauge, large, at three different readings,
+for checking by eye that no needle hides a label.
 
 ## License
 

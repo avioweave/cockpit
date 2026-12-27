@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AvioWeave Cockpit demo</title>
+  <link rel="stylesheet" href="demo/style.css">
+</head>
+<body>
+  <header>
+    <h1>AvioWeave Cockpit</h1>
+    <p>Flight gauges for the web page, laid out from a small JSON config. A pretend flight moves the needles.
+       <b>Click a gauge</b> to learn what it shows; <b>drag one onto another</b> to swap them.</p>
+  </header>
+
+  <section class="controls" aria-label="Dashboard controls">
+    <label>Layout
+      <select id="preset"></select>
+    </label>
+    <label>Width <input id="width" type="number" min="80" max="4000" step="10"> px</label>
+    <label>Height <input id="height" type="number" min="60" max="4000" step="10"> px</label>
+    <button id="applySize" type="button">Set size</button>
+    <button id="fitSize" type="button" title="Keep the shape, fill the page width">Fit page width</button>
+    <span class="spacer"></span>
+    <button id="pause" type="button">Pause</button>
+    <label>Speed
+      <select id="speed">
+        <option value="1">1x</option>
+        <option value="4" selected>4x</option>
+        <option value="10">10x</option>
+      </select>
+    </label>
+    <span id="phase" class="phase"></span>
+  </section>
+
+  <main>
+    <div id="panelBox" class="panel-box">
+      <div id="panel"></div>
+    </div>
+
+    <aside>
+      <section id="aboutBox" class="card">
+        <h2 id="aboutTitle">Click a gauge</h2>
+        <p id="aboutText">Each gauge explains itself here: what it shows, why a pilot cares, and how to read it.</p>
+        <table id="aboutValues"></table>
+      </section>
+
+      <section class="card">
+        <h2>Dashboard config (JSON)</h2>
+        <textarea id="json" spellcheck="false" rows="16"></textarea>
+        <div class="row">
+          <button id="applyJson" type="button">Apply JSON</button>
+          <span id="jsonError" class="error" role="alert"></span>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer>
+    Gauge explanations follow the FAA <i>Pilot's Handbook of Aeronautical Knowledge</i> (FAA-H-8083-25C),
+    chapter 8, Flight Instruments. MIT license. Not for real navigation.
+  </footer>
+
+  <script type="module" src="demo/main.js"></script>
+</body>
+</html>

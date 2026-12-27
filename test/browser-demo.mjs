@@ -54,6 +54,7 @@ async function run(base, out) {
       demo.flight.step(1 / 60); demo.cockpit.state = { ...demo.flight.state };
     }
     demo.cockpit.update(demo.flight.state);
+    window.inFlight = { ...demo.flight.state };          // reused for the preset screenshots below
     return { phase: demo.flight.phaseName, bank: demo.cockpit.state.bank };
   });
   await wait();
@@ -101,6 +102,7 @@ async function run(base, out) {
   const shots = { compact: 9, single: 1, wide: 9, trainer: 11 };
   for (const [key, n] of Object.entries(shots)) {
     await page.selectOption('#preset', key);
+    await page.evaluate(() => demo.cockpit.update(window.inFlight));
     await wait(400);
     const t = await types();
     check(`preset ${key}: ${n} gauges`, t.length === n, JSON.stringify(t));
@@ -109,6 +111,7 @@ async function run(base, out) {
   }
   const compactBig = await page.evaluate(() => { demo.apply(demo.PRESETS.compact); return demo.cockpit.layout.items[0]; });
   check('compact: attitude spans 2 x 2 cells', compactBig.type === 'attitude' && compactBig.colSpan === 2 && compactBig.rowSpan === 2);
+  await wait();                       // let the page settle before typing a size
 
   // ---- 8. size boxes
   await page.fill('#width', '500'); await page.fill('#height', '300');
@@ -141,7 +144,64 @@ async function run(base, out) {
   const err = await page.textContent('#jsonError');
   check('bad JSON: plain error, old dashboard kept', /unknown gauge type "warp-drive"/.test(err) && (await types()).length === 3, err);
 
-  // ---- 11. a second, embedded cockpit works next to the demo one (the API an embedding app uses)
+  // ---- 11. layout controls: columns, rows, add and remove a gauge (the layout editor without JSON)
+  await page.selectOption('#preset', 'six-pack');
+  await wait(300);
+  await page.fill('#columns', '2'); await page.dispatchEvent('#columns', 'change');
+  await wait();
+  let g = await page.evaluate(() => ({ c: demo.cockpit.layout.columns, r: demo.cockpit.layout.rows, n: demo.cockpit.canvases.length, rows: document.getElementById('rows').value }));
+  check('Columns 2: six gauges re-flow into 2 x 3, rows box says auto', g.c === 2 && g.r === 3 && g.n === 6 && g.rows === '', JSON.stringify(g));
+  await page.fill('#rows', '2'); await page.dispatchEvent('#rows', 'change');
+  await wait();
+  const roomErr = await page.textContent('#layoutError');
+  check('Rows 2 with six gauges in 2 columns: plain error, layout kept', /no room/.test(roomErr) && (await page.evaluate(() => demo.cockpit.layout.rows)) === 3, roomErr);
+  await page.fill('#columns', '4'); await page.dispatchEvent('#columns', 'change');
+  await page.selectOption('#addType', 'clock');
+  await page.click('#addGauge');
+  await page.selectOption('#addType', 'flaps');
+  await page.click('#addGauge');
+  await wait();
+  g = await page.evaluate(() => ({ t: demo.cockpit.canvases.map((c) => c.dataset.type), r: demo.cockpit.layout.rows, err: document.getElementById('layoutError').textContent }));
+  check('Add gauge: clock and flaps fill the 4 x 2 grid', g.t.length === 8 && g.t[6] === 'clock' && g.t[7] === 'flaps' && g.r === 2 && g.err === '', JSON.stringify(g));
+  await page.screenshot({ path: `${out}/demo-layout-editor.png`, fullPage: true });
+  [x, y] = await box(0);
+  await page.mouse.click(x, y);
+  await page.click('#removeGauge');
+  await wait();
+  g = await page.evaluate(() => demo.cockpit.canvases.map((c) => c.dataset.type));
+  check('Remove selected: the clicked gauge (airspeed) is gone', g.length === 7 && !g.includes('airspeed'), JSON.stringify(g));
+
+  // the README's page picture: six pack in a turn, the attitude indicator clicked and explained
+  await page.selectOption('#preset', 'six-pack');
+  await page.evaluate(() => demo.cockpit.update(window.inFlight));
+  [x, y] = await box(1);
+  await page.mouse.click(x, y);
+  await wait();
+  await page.screenshot({ path: `${out}/demo.png` });
+
+  // ---- 12. every gauge big, at a few readings, on one sheet: for looking at labels and needles by eye
+  await page.evaluate(async () => {
+    const { drawGauge, GAUGES } = await import('./src/index.js');
+    const readings = [
+      { airspeed: 0, verticalSpeed: 500, oilTemp: 150, oilPressure: 60, fuelLeft: 13, fuelRight: 13, rpm: 0, altitude: 750, turnRate: 3, slip: 0.4, heading: 45, time: 36000, flaps: 0, pitch: 5, bank: 15 },
+      { airspeed: 110, verticalSpeed: -800, oilTemp: 245, oilPressure: 115, fuelLeft: 26, fuelRight: 2, rpm: 2400, altitude: 3500, turnRate: -3, slip: -1, heading: 270, time: 50000, flaps: 30, pitch: -10, bank: -30 },
+      { airspeed: 65, verticalSpeed: 1000, oilTemp: 50, oilPressure: 0, fuelLeft: 0, fuelRight: 26, rpm: 3500, altitude: 12500, turnRate: 0, slip: 0, heading: 0, time: 0, flaps: 10, pitch: 0, bank: 0 },
+    ];
+    const size = 260, types = Object.keys(GAUGES);
+    const sheet = document.createElement('canvas');
+    sheet.id = 'sheet';
+    sheet.width = types.length * size; sheet.height = readings.length * size;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#16191d'; ctx.fillRect(0, 0, sheet.width, sheet.height);
+    readings.forEach((r, row) => types.forEach((t, col) => {
+      ctx.save(); ctx.translate(col * size, row * size); drawGauge(ctx, size, size, t, r); ctx.restore();
+    }));
+    document.body.appendChild(sheet);
+  });
+  await page.locator('#sheet').screenshot({ path: `${out}/gauge-sheet.png` });
+  await page.evaluate(() => document.getElementById('sheet').remove());
+
+  // ---- 13. a second, embedded cockpit works next to the demo one (the API an embedding app uses)
   const embedded = await page.evaluate(async () => {
     const { mount } = await import('./src/index.js');
     const div = document.createElement('div'); div.style.width = '300px'; document.body.appendChild(div);

@@ -3,7 +3,7 @@
 // Reads state.airspeed (knots). The colored arcs come from options, never from a built-in airplane:
 // every airplane has its own speeds, printed in its flight manual.
 
-import { startDial, ticks, markings, needle, text, angleFor, COLORS } from '../draw/dial.js';
+import { startDial, ticks, markings, needle, text, fine, angleFor, COLORS } from '../draw/dial.js';
 
 export default {
   type: 'airspeed',
@@ -33,8 +33,10 @@ export default {
     const scale = { min: o.min, max: o.max, start: 15, end: 345 };
     markings(ctx, scale, o.arcs, o.lines);
     ticks(ctx, scale, { every: o.every, major: o.major, label: (v) => (v === o.min ? '' : v) });
-    text(ctx, 'AIRSPEED', 0, -30, 11, COLORS.dim);
-    text(ctx, o.unit, 0, 32, 12, COLORS.dim);
-    needle(ctx, angleFor(state.airspeed, scale), 90);
+    // words in the upper left: the needle only goes there near the top of the scale (above about 150 knots),
+    // so they stay readable while parked, taking off, cruising and landing
+    fine(ctx, 'AIRSPEED', -22, -31, 10);
+    text(ctx, o.unit, -22, -17, 11, COLORS.dim);
+    needle(ctx, angleFor(state.airspeed, scale), 90, { tail: 0.1 });   // short tail: clear of the words
   },
 };

@@ -1,7 +1,8 @@
 // Unit tests for configs and layout:  node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConfig, swapGauges, parseAspect, ConfigError, computeLayout, placeGauges, PRESETS, GAUGES } from '../src/index.js';
+import { readFileSync } from 'node:fs';
+import { normalizeConfig, swapGauges, parseAspect, ConfigError, computeLayout, placeGauges, PRESETS, GAUGES, VERSION } from '../src/index.js';
 
 test('every preset is a valid config and lays out without overlaps', () => {
   for (const [name, preset] of Object.entries(PRESETS)) {
@@ -100,4 +101,10 @@ test('eleven built-in gauges are registered', () => {
   assert.deepEqual(Object.keys(GAUGES).sort(), [
     'airspeed', 'altimeter', 'attitude', 'clock', 'flaps', 'fuel', 'heading', 'oil', 'tachometer', 'turn-coordinator', 'vertical-speed',
   ]);
+});
+
+test('package.json version matches VERSION in src/index.js', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.version, VERSION);
+  assert.equal(pkg.name, '@lewismoten/avioweave-cockpit');
 });

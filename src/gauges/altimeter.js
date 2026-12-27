@@ -4,7 +4,7 @@
 // inches of mercury, shown in the small window). This gauge does not do the air-pressure math itself: give it
 // the altitude you want shown. (Rule of thumb from the FAA handbook: 1 inch of mercury is about 1,000 feet.)
 
-import { startDial, tick, text, polar, needle, num, circle, COLORS } from '../draw/dial.js';
+import { startDial, tick, text, fine, polar, needle, num, circle, COLORS } from '../draw/dial.js';
 
 // Clock angles of the three hands for an altitude. Exported so tests (and curious readers) can check them.
 //   long hand:   hundreds of feet   (one turn = 1,000 ft)
@@ -36,7 +36,7 @@ export default {
     for (let i = 0; i < 50; i++) tick(ctx, i * 7.2, i % 5 ? 7 : 14, i % 5 ? 1.5 : 3);
     for (let n = 0; n < 10; n++) text(ctx, n, ...polar(70, n * 36), 18);
     text(ctx, 'ALT', -42, 0, 11, COLORS.dim);
-    text(ctx, '100 FEET', 0, 40, 9, COLORS.dim);
+    fine(ctx, '100 FEET', 0, 40, 9);
     if (o.showBaro) {
       // the altimeter setting window (often called the Kollsman window), on the right
       ctx.fillStyle = '#000'; ctx.fillRect(22, -10, 46, 20);

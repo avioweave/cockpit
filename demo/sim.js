@@ -57,7 +57,9 @@ export function createFlight({ startTime = 10 * 3600 } = {}) {
 
     // speed and climb
     state.airspeed = glide(state.airspeed, p.airspeed, dt, airborne ? 8 : 6);
-    state.verticalSpeed = airborne ? glide(state.verticalSpeed, p.vs, dt, 3) : 0;
+    // close to the runway the pilot raises the nose a little (the flare) so the wheels touch down gently
+    const vsTarget = p.name === 'approach' && state.altitude < 120 ? -120 : p.vs;
+    state.verticalSpeed = glide(state.verticalSpeed, airborne ? vsTarget : 0, dt, airborne ? 3 : 0.5);
     state.altitude = airborne ? Math.max(0, state.altitude + (state.verticalSpeed / 60) * dt) : 0;
 
     // turning: in cruise, bank toward the next heading (at most 20 degrees), roll level when close

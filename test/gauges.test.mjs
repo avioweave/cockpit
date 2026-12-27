@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GAUGES, drawGauge, mergeOptions, mergeState, DEFAULT_STATE, dial } from '../src/index.js';
 import { altimeterHands } from '../src/gauges/altimeter.js';
+import { TWIN } from '../src/draw/twin.js';
 import { createFlight } from '../demo/sim.js';
 import { fakeContext, textsOf } from './fake-canvas.mjs';
 
@@ -115,4 +116,38 @@ test('pretend flight: takes off, reaches 3,000 ft, turns, lands and starts over,
   assert.ok(maxAlt > 2950 && maxAlt < 3100, `max altitude ${maxAlt}`);
   assert.ok(maxBank > 15 && maxBank <= 20.5, `max bank ${maxBank}`);
   assert.ok(minFuel < 24, 'fuel was used');
+});
+
+test('twin meters (oil, fuel): the bottom needle never reaches the top label, and needles have no tail', () => {
+  const [top, bottom] = TWIN.pivots;
+  const labelBottom = top + (TWIN.labelY + TWIN.labelSize / 2) * TWIN.scale;     // lowest edge of "TEMP \u00b0F"
+  const highestTip = bottom - TWIN.needle * TWIN.scale;                           // bottom needle straight up
+  assert.ok(highestTip - labelBottom >= 6, `needle tip ${highestTip} vs label bottom ${labelBottom}`);
+  const ctx = fakeContext();
+  drawGauge(ctx, 200, 200, 'oil', { oilTemp: 150, oilPressure: 60 });           // both needles straight up
+  for (const label of ['TEMP \u00b0F', 'PRESS PSI', '50', '250', '0', '120']) assert.ok(textsOf(ctx).includes(label), label);
+});
+
+test('fine print shows on big gauges and is left out on small ones', () => {
+  const big = fakeContext(), small = fakeContext();
+  drawGauge(big, 400, 400, 'turn-coordinator', {});
+  drawGauge(small, 90, 90, 'turn-coordinator', {});
+  assert.ok(textsOf(big).includes('NO PITCH INFORMATION'));
+  assert.ok(!textsOf(small).includes('NO PITCH INFORMATION'));
+  assert.ok(textsOf(small).includes('2 MIN') && textsOf(small).includes('L'), 'the big words stay');
+});
+
+test('pretend flight is smooth: no needle jumps between frames, gentle touchdown', () => {
+  const flight = createFlight({ startTime: 0 });
+  let prev = { ...flight.state }, touchdown = null, wasAirborne = false;
+  const limits = { airspeed: 1, verticalSpeed: 60, altitude: 5, rpm: 60, pitch: 0.5, bank: 0.5, flaps: 0.5 };   // per 1/60 s
+  for (let i = 0; i < 60 * 60 * 20 && flight.laps < 1; i++) {
+    const s = { ...flight.step(1 / 60) };
+    for (const [k, max] of Object.entries(limits)) assert.ok(Math.abs(s[k] - prev[k]) <= max, `${k} jumped ${prev[k]} -> ${s[k]} in ${flight.phaseName}`);
+    const airborne = s.altitude > 0;
+    if (wasAirborne && !airborne && touchdown === null) touchdown = prev.verticalSpeed;
+    wasAirborne = airborne;
+    prev = s;
+  }
+  assert.ok(touchdown !== null && touchdown > -200, `touchdown at ${touchdown} ft/min`);
 });

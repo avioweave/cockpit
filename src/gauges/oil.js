@@ -23,8 +23,8 @@ export default {
   draw(ctx, w, h, state, o) {
     const t = o.temp, p = o.pressure;
     drawTwin(ctx, w, h, 'OIL', [
-      { label: 'TEMP \u00b0F', value: state.oilTemp, min: t.min, max: t.max, every: 25, major: 100, arcs: t.arcs, lines: t.lines },
-      { label: 'PRESS PSI', value: state.oilPressure, min: p.min, max: p.max, every: 10, major: 60, arcs: p.arcs, lines: p.lines },
+      { label: 'TEMP \u00b0F', value: state.oilTemp, min: t.min, max: t.max, every: 25, major: 100, arcs: t.arcs, lines: t.lines, ends: [t.min, t.max] },
+      { label: 'PRESS PSI', value: state.oilPressure, min: p.min, max: p.max, every: 10, major: 60, arcs: p.arcs, lines: p.lines, ends: [p.min, p.max] },
     ]);
   },
 };

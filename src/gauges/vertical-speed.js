@@ -3,7 +3,7 @@
 // Reads state.verticalSpeed (feet per minute, + = climbing). Zero is at 9 o'clock; the needle swings up
 // for a climb and down for a descent.
 
-import { startDial, ticks, text, needle, angleFor, COLORS } from '../draw/dial.js';
+import { startDial, ticks, text, fine, needle, angleFor, COLORS } from '../draw/dial.js';
 
 export default {
   type: 'vertical-speed',
@@ -24,10 +24,11 @@ export default {
     // 3 o'clock, so the top number is written only once there
     const scale = { min: -o.max, max: o.max, start: 90, end: 450 };
     ticks(ctx, scale, { every: o.every, major: o.major, label: (v) => (v === -o.max ? '' : v === 0 ? '0' : Math.abs(v) / 100) });
-    text(ctx, 'UP', -30, -30, 12, COLORS.dim);
-    text(ctx, 'DOWN', -30, 30, 12, COLORS.dim);
-    text(ctx, 'VERTICAL SPEED', 12, -16, 7, COLORS.dim);
-    text(ctx, '100 FT PER MIN', 12, 16, 7, COLORS.dim);
-    needle(ctx, angleFor(state.verticalSpeed, scale), 88);
+    // words on the right half: in everyday flying (within 1,000 ft/min) the needle stays on the left half
+    text(ctx, 'UP', 28, -32, 12, COLORS.dim);
+    text(ctx, 'DOWN', 28, 32, 12, COLORS.dim);
+    fine(ctx, 'VERTICAL SPEED', 38, -17, 8);
+    fine(ctx, '100 FT PER MIN', 38, 17, 8);
+    needle(ctx, angleFor(state.verticalSpeed, scale), 88, { tail: 0.1 });
   },
 };

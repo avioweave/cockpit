@@ -10,13 +10,21 @@
   <header>
     <h1>AvioWeave Cockpit</h1>
     <p>Flight gauges for the web page, laid out from a small JSON config. A pretend flight moves the needles.
-       <b>Click a gauge</b> to learn what it shows; <b>drag one onto another</b> to swap them.</p>
+       <b>Click a gauge</b> to learn what it shows; <b>drag one onto another</b> to swap them.
+       Change the columns, rows, size or gauges below, or edit the JSON on the right.</p>
   </header>
 
-  <section class="controls" aria-label="Dashboard controls">
+  <section class="controls" aria-label="Layout controls">
     <label>Layout
       <select id="preset"></select>
     </label>
+    <label title="How many gauges side by side">Columns <input id="columns" type="number" min="1" max="12"></label>
+    <label title="How many rows of gauges; leave empty to grow as needed">Rows <input id="rows" type="number" min="1" max="12" placeholder="auto"></label>
+    <select id="addType" aria-label="Gauge to add"></select>
+    <button id="addGauge" type="button">Add gauge</button>
+    <button id="removeGauge" type="button" title="Click a gauge first">Remove selected</button>
+  </section>
+  <section class="controls" aria-label="Size and flight controls">
     <label>Width <input id="width" type="number" min="80" max="4000" step="10"> px</label>
     <label>Height <input id="height" type="number" min="60" max="4000" step="10"> px</label>
     <button id="applySize" type="button">Set size</button>
@@ -32,6 +40,7 @@
     </label>
     <span id="phase" class="phase"></span>
   </section>
+  <p id="layoutError" class="error" role="alert"></p>
 
   <main>
     <div id="panelBox" class="panel-box">

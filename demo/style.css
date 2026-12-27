@@ -9,8 +9,10 @@ button { padding: 5px 12px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 select, input { padding: 4px 6px; }
 input[type=number] { width: 80px; }
+#columns, #rows { width: 70px; }
 
-.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+#layoutError { margin: 0 0 10px; min-height: 1.2em; }
 .controls .spacer { flex: 1; }
 .phase { color: var(--accent); min-width: 12em; }
 

@@ -3,7 +3,7 @@
 // Reads state.turnRate (degrees per second, + = turning right) and state.slip (the ball: -1 = all the way
 // left, 0 = centered, +1 = all the way right).
 
-import { startDial, tick, text, clamp, num, circle, RIM, COLORS } from '../draw/dial.js';
+import { startDial, tick, text, fine, clamp, num, circle, RIM, COLORS } from '../draw/dial.js';
 
 const RAD = Math.PI / 180;
 
@@ -27,9 +27,9 @@ export default {
     for (const a of [90 + o.standardAngle, 270 - o.standardAngle]) tick(ctx, a, 14, 4, '#fff');
     text(ctx, 'L', -74, 44, 16);
     text(ctx, 'R', 74, 44, 16);
-    text(ctx, 'TURN COORDINATOR', 0, -50, 9, COLORS.dim);
-    text(ctx, '2 MIN', 0, 72, 9, COLORS.dim);
-    text(ctx, 'NO PITCH INFORMATION', 0, 84, 7, COLORS.dim);
+    fine(ctx, 'TURN COORDINATOR', 0, -50, 9);
+    text(ctx, '2 MIN', 0, 72, 11, COLORS.dim);
+    fine(ctx, 'NO PITCH INFORMATION', 0, 85, 7);
 
     // the little airplane, seen from behind, tilts with the turn rate (stops at 1.5x standard rate)
     const rate = clamp(num(state.turnRate) / o.standardRate, -1.5, 1.5);

@@ -27,6 +27,11 @@ export const COLORS = {
   airplane: '#f5b324',
 };
 
+// CSS pixels per dial unit for the gauge being drawn right now (set by startDial). fine() uses it to leave out
+// small print that would be too tiny to read on a small gauge.
+let unitPx = 1;
+export const MIN_FINE_PX = 6;
+
 export const color = (name) => COLORS[name] || name;
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const num = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
@@ -49,6 +54,7 @@ export function angleFor(value, scale) {
 // Call ctx.save() before and ctx.restore() after (drawGauge in gauges/index.js does that for you).
 export function startDial(ctx, w, h) {
   const r = Math.min(w, h) / 2;
+  unitPx = r / (RIM + 8);
   ctx.translate(w / 2, h / 2);
   ctx.scale(r / (RIM + 8), r / (RIM + 8));   // leave 8 units for the bezel ring
   ctx.fillStyle = COLORS.bezel;
@@ -69,6 +75,12 @@ export function text(ctx, s, x, y, size = 14, fill = COLORS.text, weight = 600) 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(s), x, y);
+}
+
+// Small print (a gauge's full name, units): drawn only when it would be at least MIN_FINE_PX tall on screen, so
+// small gauges stay clean instead of showing smudges. `scale` = any extra ctx.scale() the caller applied.
+export function fine(ctx, s, x, y, size = 9, fill = COLORS.dim, scale = 1) {
+  if (size * unitPx * scale >= MIN_FINE_PX) text(ctx, s, x, y, size, fill);
 }
 
 // A straight tick mark pointing at the middle, from radius `outer` inward by `length`.

@@ -36,14 +36,20 @@ export default {
     ctx.fillStyle = COLORS.ground; ctx.fillRect(-3 * RIM, y0, 6 * RIM, 6 * RIM);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-3 * RIM, y0); ctx.lineTo(3 * RIM, y0); ctx.stroke();
-    for (let p = -o.pitchRange; p <= o.pitchRange; p += o.ladderEvery) {
+    // the pitch ladder: a rung each `ladderEvery` degrees, numbers each 10, only in the middle window so it
+    // stays clear of the bank scale around the rim
+    const WINDOW = RIM * 0.72;
+    for (let p = -90; p <= 90; p += o.ladderEvery) {
       if (p === 0) continue;
       const y = y0 - p * pxPerDegree;
-      const half = p % 10 === 0 ? 22 : 11;
+      const numbered = p % 10 === 0;
+      const half = numbered ? 22 : 11;
+      if (Math.hypot(numbered ? half + 18 : half, y) > WINDOW) continue;
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(-half, y); ctx.lineTo(half, y); ctx.stroke();
-      if (p % 10 === 0) text(ctx, Math.abs(p), half + 11, y, 10, '#fff');
+      if (numbered) text(ctx, Math.abs(p), half + 11, y, 10, '#fff');
     }
+
     // the bank pointer rides on the card, so it shows the bank angle against the fixed scale below
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.moveTo(0, -RIM + 18); ctx.lineTo(-6, -RIM + 28); ctx.lineTo(6, -RIM + 28); ctx.closePath(); ctx.fill();

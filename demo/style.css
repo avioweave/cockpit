@@ -49,9 +49,26 @@ textarea { width: 100%; padding: 8px; font: 12px/1.4 ui-monospace, monospace; re
 .error { color: #ff7a7a; font-size: 13px; }
 footer { margin-top: 6px; color: var(--dim); font-size: 12px; }
 
+/* demo views: Dashboard | Control wheel (3D) */
+.views { display: flex; gap: 4px; }
+.views button { padding: 1px 9px; font-size: 13px; }
+.views button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.yoke-view { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: 14px; }
+.yoke-stage { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.yoke-box { position: relative; flex: 1; min-height: 0; background: #11141a; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.yoke-box canvas#yoke3d { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.yoke-inset { position: absolute; right: 10px; top: 10px; width: 36%; max-width: 440px; aspect-ratio: 3 / 2; border: 1px solid var(--line); border-radius: 6px; }
+.yoke-box .nogl { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--dim); }
+.yoke-caption { margin: 0; font-size: 15px; color: var(--accent); min-height: 2.8em; }   /* two lines: no jumping */
+.yoke-side { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.yoke-side input[type=range] { width: 180px; vertical-align: middle; }
+#yokeValues { font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+#yokeValues td:last-child { color: var(--text); padding-left: 10px; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 1360px) { :root { --side: 360px; } }
 @media (max-width: 1000px) {
   body { height: auto; }
-  main { grid-template-columns: 1fr; }
+  main, .yoke-view { grid-template-columns: 1fr; }
+  .yoke-box { height: 60vh; flex: none; }
   .panel-box { height: 70vh; }
 }

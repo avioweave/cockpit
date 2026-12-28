@@ -10,6 +10,10 @@
 <body>
   <header>
     <h1>AvioWeave Cockpit</h1>
+    <nav class="views" aria-label="Demo views">
+      <button id="viewDash" type="button" aria-pressed="true">Dashboard</button>
+      <button id="viewYoke" type="button" aria-pressed="false">Control wheel (3D)</button>
+    </nav>
     <p><b>Click a gauge</b> to learn it. <b>Click or scroll a knob</b> to turn it (left half down, right half up,
        Shift = big steps). <b>Drag a gauge</b> onto another to swap.</p>
   </header>
@@ -70,6 +74,53 @@
       </section>
     </aside>
   </main>
+
+  <section id="yoke" class="yoke-view" aria-label="3D control wheel" hidden>
+    <div class="yoke-stage">
+      <div class="yoke-box">
+        <canvas id="yoke3d" aria-label="3D control wheel in front of a panel edge"></canvas>
+        <canvas id="yokeInset" class="yoke-inset" aria-label="The airplane: its elevator and ailerons follow the wheel"></canvas>
+        <p class="nogl" hidden>The 3D control wheel needs WebGL.</p>
+      </div>
+      <p id="yokeCaption" class="yoke-caption" role="status">Centered: the elevator and ailerons line up with the tail and the wings.</p>
+    </div>
+    <aside class="yoke-side">
+      <fieldset class="flight">
+        <legend>Control wheel</legend>
+        <div class="row">
+          <label title="Pull back (+) raises the nose, push forward (-) lowers it">Pitch
+            <input id="yokePitch" type="range" min="-100" max="100" step="1" value="0"></label>
+          <output id="yokePitchOut">0</output>
+        </div>
+        <div class="row">
+          <label title="Turn left (-) to roll left, right (+) to roll right">Roll&nbsp;
+            <input id="yokeRoll" type="range" min="-100" max="100" step="1" value="0"></label>
+          <output id="yokeRollOut">0</output>
+        </div>
+        <div class="row">
+          <button id="yokeAnimate" type="button" aria-pressed="false">Animate</button>
+          <button id="yokeCenter" type="button">Center</button>
+          <select id="yokeCamera" aria-label="Camera">
+            <option value="quarter">3/4 view</option>
+            <option value="pilot">Pilot's seat</option>
+            <option value="side">From the left</option>
+          </select>
+          <span id="yokeSource" class="owner">sliders</span>
+        </div>
+        <p class="hint">Keys: Down arrow pulls back, Up pushes forward, Left/Right turn, C centers, A animates; a
+          gamepad's left stick works too. Drag to look around, scroll to zoom, Shift-drag to pan, double-click to reset.</p>
+      </fieldset>
+      <section class="card">
+        <h2>What moves</h2>
+        <table id="yokeValues"></table>
+        <p>Pull back: the elevator's trailing edge goes up, the tail goes down, the nose rises. Turn left: the left
+          aileron goes up and the right one down, so the left wing drops and the airplane rolls left. The small view
+          (the AvioWeave Hangar's Needle) swings its surfaces 1.5 times further so you can see them.</p>
+        <p>Light-trainer sizes: 38 cm across the grips, a 3.2 cm column with 16 cm of travel (9 back, 7 forward), a
+          quarter turn each way. A physical yoke (AvioWeave Yoke) could drive it like the sliders do.</p>
+      </section>
+    </aside>
+  </section>
 
   <dialog id="jsonDialog">
     <h2>Size</h2>

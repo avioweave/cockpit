@@ -54,9 +54,11 @@ function showError(message) {
   $('layoutError').textContent = message;
 }
 
-function apply(config) {
+// keepTrim: swapping two gauges or resizing is not a new layout, so a person keeps the elevator trim
+function apply(config, { keepTrim = false } = {}) {
   try {
     cockpit.setConfig(config);
+    if (!keepTrim) { flight.setTrimByPerson(false); flight.setGearByPerson(false); syncTrim(); }
     if (selected >= cockpit.config.gauges.length) selected = -1;
     cockpit.canvases.forEach((c, j) => c.classList.toggle('selected', j === selected));   // new canvases
     refreshControls();
@@ -87,10 +89,10 @@ $('removeGauge').onclick = () => {
 
 // ---- size: an exact width x height, or "fit": keep the shape, fit the space
 $('applySize').onclick = () => {
-  if (apply({ ...cockpit.config, size: { width: Number($('width').value), height: Number($('height').value) } })) $('jsonDialog').close();
+  if (apply({ ...cockpit.config, size: { width: Number($('width').value), height: Number($('height').value) } }, { keepTrim: true })) $('jsonDialog').close();
 };
 $('fitSize').onclick = () => {
-  if (apply({ ...cockpit.config, size: { aspect: cockpit.layout.width / cockpit.layout.height } })) $('jsonDialog').close();
+  if (apply({ ...cockpit.config, size: { aspect: cockpit.layout.width / cockpit.layout.height } }, { keepTrim: true })) $('jsonDialog').close();
 };
 new ResizeObserver(() => {
   if (document.activeElement === $('width') || document.activeElement === $('height')) return;
@@ -111,12 +113,15 @@ function select(i) {
 }
 enableDragSwap(() => cockpit, {
   onSelect: select,
-  onSwap: (a, b) => { apply(swapGauges(cockpit.config, a, b)); select(b); },
+  onSwap: (a, b) => { apply(swapGauges(cockpit.config, a, b), { keepTrim: true }); select(b); },
 });
 
 // ---- knobs, buttons and switches on the gauges change the pretend flight too
 cockpit.on('control', (e) => {
   flight.apply(e.changes);
+  // a person turned the elevator trim: it is theirs until the preset or layout changes
+  if ('elevatorTrim' in e.changes) flight.setTrimByPerson(true);
+  if ('gearHandle' in e.changes) flight.setGearByPerson(true);
   if (selected !== e.index) select(e.index);
   syncTrim();
 });
@@ -126,6 +131,12 @@ function syncTrim() {
   const v = Math.round(flight.state.rudderTrim * 100);
   if (document.activeElement !== $('rudderTrim')) $('rudderTrim').value = v;
   $('rudderTrimOut').textContent = v === 0 ? '0' : `${Math.abs(v)}% ${v > 0 ? 'R' : 'L'}`;
+  const owner = `trim: ${flight.trimOwner}`;
+  if ($('trimOwner').textContent !== owner) $('trimOwner').textContent = owner;
+  $('trimOwner').classList.toggle('you', flight.manualTrim);
+  const gear = `gear: ${flight.gearOwner}`;
+  if ($('gearOwner').textContent !== gear) $('gearOwner').textContent = gear;
+  $('gearOwner').classList.toggle('you', flight.manualGear);
 }
 $('rudderTrim').oninput = () => { flight.apply({ rudderTrim: Number($('rudderTrim').value) / 100 }); syncTrim(); cockpit.update(flight.state); };
 

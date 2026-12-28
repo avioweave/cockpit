@@ -1,5 +1,5 @@
 // scene3d.js - the demo's optional 3D view: Needle (the AvioWeave Hangar's low-wing trainer, vendored in
-// demo/vendor/avioweave-hangar/ by `npm run sync-hangar`) flying the same pretend flight that drives the gauges.
+// demo/vendor/avioweave-hangar/ by `npm run sync-hangar`, v0.6.5) flying the same pretend flight that drives the gauges.
 // Loaded only when the 3D view is on (dynamic import from main.js), so the library itself never touches three.js.
 //
 // World: meters, x = east, y = up, z = south (north = -z), origin = the start of Home Field's runway 36. The
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { buildNeedle, LIVERY_PRESETS } from './vendor/avioweave-hangar/src/index.js';
 import { MAP_DATA } from '../src/gauges/mfd.js';
+import { modelStateFor } from './model-state.js';
 
 const NM = 1852, FT = 0.3048, DEG = Math.PI / 180;
 const RUNWAY = { width: 30, length: 0.5 * NM };
@@ -171,13 +172,9 @@ export function createFlightView(canvas) {
       const nose = s.heading - 4 * yawBall;            // with the ball out, the nose points a little off the path
       body.rotation.set(s.pitch * DEG, -nose * DEG, -s.bank * DEG);
       const rollRate = (s.bank - lastBank) / Math.max(dt, 1e-3); lastBank = s.bank;
-      plane.update({
-        gear: { nose: s.gearNose, left: s.gearLeft, right: s.gearRight },
-        rpm: s.rpm, flaps: Math.min(1, s.flaps / 30), trim: s.elevatorTrim,
-        controls: { aileron: Math.max(-1, Math.min(1, rollRate / 15)), elevator: Math.max(-1, Math.min(1, (s.fdPitch - s.pitch) / 8)), rudder: Math.max(-1, Math.min(1, s.rudderTrim * 0.4)) },
-        lights: { nav: !!s.navLights, beacon: !!s.beacon, strobe: !!s.strobe, taxi: !!s.taxiLight, landing: !!s.landingLight, panel: false },
-        blink: true, avionics: !!(s.master && (s.avionics1 || s.avionics2)), pitotHeat: !!s.pitotHeat,
-      }, dt);
+      const ms = modelStateFor(s, { rollRate });
+      plane.update(ms, dt);
+      api.state.model = ms;
       shadow.position.set(x, 0.12, z);
       const k = Math.max(0, 1 - y / 120);
       shadow.scale.set(plane.bounds.span * 0.9, plane.bounds.length * 0.9, 1);

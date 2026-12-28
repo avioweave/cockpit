@@ -98,7 +98,7 @@ test('presets: classic and glass trainers have the instruments they should, all 
   assert.deepEqual(cell('classic-trainer', 'airspeed'), [att[0] - 1, att[1]]);
   assert.deepEqual(cell('classic-trainer', 'altimeter'), [att[0] + 1, att[1]]);
   assert.deepEqual(cell('classic-trainer', 'heading'), [att[0], att[1] + 1]);
-  for (const t of ['pfd', 'mfd', 'attitude', 'airspeed', 'altimeter', 'compass']) assert.ok(types('glass-trainer').includes(t), `glass trainer has ${t}`);
+  for (const t of ['pfd', 'mfd', 'attitude', 'airspeed', 'altimeter', 'compass', 'trim', 'switches']) assert.ok(types('glass-trainer').includes(t), `glass trainer has ${t}`);
   for (const k of ['six-pack', 'trainer', 'compact', 'single', 'wide']) assert.ok(PRESETS[k], `kept ${k}`);
   for (const [k, p] of Object.entries(PRESETS)) {
     const layout = computeLayout(normalizeConfig(p), { width: 1000, height: 600 });

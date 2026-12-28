@@ -52,6 +52,8 @@
           <label title="Rudder trim: set it to the right to center the ball in the climb">Rudder trim
             <input id="rudderTrim" type="range" min="-100" max="100" step="5" value="0"></label>
           <output id="rudderTrimOut">0</output>
+          <span id="trimOwner" class="owner" title="Who sets the elevator trim. Turn the trim gauge's elevator knob to take it; a new preset or layout gives it back.">trim: autopilot</span>
+          <span id="gearOwner" class="owner" title="Who works the gear handle. Click the gear handle to take it; a new preset or layout gives it back.">gear: autopilot</span>
           <label><input id="show3d" type="checkbox" checked> 3D</label>
           <select id="camera" aria-label="3D camera">
             <option value="chase">Chase</option>

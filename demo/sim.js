@@ -84,11 +84,20 @@ export function createFlight({ startTime = 10 * 3600, driftPerMinute = 1.5, lati
     state, phase: 0, phaseTime: 0, elapsed: 0, laps: 0, leg: 1, trueAltitude: FIELD_ELEVATION, agl: 0,
     engineRunning: false, starterTime: 0, done: new Set(), driftPerMinute, latitude,
     tendency: 0,               // how hard the left-turning tendency pushes the ball right just now (0..1)
+    manualTrim: false,         // true = a person has the elevator trim; the pretend pilot stops trimming
+    manualGear: false,         // true = a person moved the gear handle; the pretend pilot leaves it alone
   };
   let lastAirspeed = 0, trend = 0;
 
   const once = (key, fn) => { if (!flight.done.has(key)) { flight.done.add(key); fn(); } };
   const set = (changes) => Object.assign(state, changes);
+
+  // Who trims the elevator: 'autopilot' (the pretend pilot, default) or 'you' (after a person turns the trim knob).
+  flight.setTrimByPerson = (yes) => { flight.manualTrim = !!yes; return flight.trimOwner; };
+  Object.defineProperty(flight, 'trimOwner', { get: () => (flight.manualTrim ? 'you' : 'autopilot') });
+  // The same for the landing gear handle.
+  flight.setGearByPerson = (yes) => { flight.manualGear = !!yes; return flight.gearOwner; };
+  Object.defineProperty(flight, 'gearOwner', { get: () => (flight.manualGear ? 'you' : 'autopilot') });
 
   // Knobs and switches from the panel: merge them in. The pretend flight reads them from then on.
   flight.apply = (changes = {}) => {
@@ -162,12 +171,15 @@ export function createFlight({ startTime = 10 * 3600, driftPerMinute = 1.5, lati
     // ---- flaps, trim, gear, lights
     const airborne = flight.phase >= 4 && flight.phase <= 7;
     state.flaps = glide(state.flaps, p.name === 'approach' ? (flight.agl > 900 ? 10 : flight.agl > 600 ? 20 : 30) : p.flaps, dt, 3);
-    state.elevatorTrim = glide(state.elevatorTrim, p.trim, dt, 2);
-    if (p.name === 'climb' && flight.agl > 300) state.gearHandle = 0;
-    if (p.name === 'approach') state.gearHandle = 1;
-    state.gearNose = toward(state.gearNose, state.gearHandle, 1 / 7, dt);
-    state.gearLeft = toward(state.gearLeft, state.gearHandle, 1 / 6, dt);
-    state.gearRight = toward(state.gearRight, state.gearHandle, 1 / 6, dt);
+    if (!flight.manualTrim) state.elevatorTrim = glide(state.elevatorTrim, p.trim, dt, 2);   // a person took the trim: leave it
+    // the pretend pilot raises the gear once in the climb and lowers it once on approach; a person who moves the
+    // handle owns it from then on (like the trim). On the ground a squat switch keeps the wheels down.
+    if (!flight.manualGear && p.name === 'climb' && flight.agl > 300) once('gearUp', () => { state.gearHandle = 0; });
+    if (!flight.manualGear && p.name === 'approach') once('gearDown', () => { state.gearHandle = 1; });
+    const legsWant = airborne || flight.agl > 0 ? state.gearHandle : 1;
+    state.gearNose = toward(state.gearNose, legsWant, 1 / 7, dt);
+    state.gearLeft = toward(state.gearLeft, legsWant, 1 / 6, dt);
+    state.gearRight = toward(state.gearRight, legsWant, 1 / 6, dt);
     if (p.name === 'climb' && flight.agl > 1000) once('lightsOff', () => set({ landingLight: 0, taxiLight: 0, fuelPump: 0 }));
     if (p.name === 'approach' && flight.agl < 1000) once('lightsOn', () => set({ landingLight: 1, fuelPump: 1 }));
 
@@ -282,6 +294,8 @@ export function createFlight({ startTime = 10 * 3600, driftPerMinute = 1.5, lati
         // taxied back to the start of the runway and shut down: everything off, tanks filled, next lap
         const keep = {};
         // switches go back to the parked positions; needles that are still settling keep their values
+        if (flight.manualTrim) keep.elevatorTrim = state.elevatorTrim;
+        if (flight.manualGear) keep.gearHandle = state.gearHandle;
         for (const k of ['time', 'baro', 'rudderTrim', 'aileronTrim', 'mapRange', 'mapTrackUp', 'adfCard', 'timerRunning', 'timerStart', 'timerHold', 'compassHeading', 'attitudeAdjust',
           'rpm', 'oilPressure', 'oilTemp', 'manifold', 'fuelFlow', 'egt', 'cht', 'volts', 'amps', 'suction', 'dgError']) keep[k] = state[k];
         Object.assign(state, parked(startTime), keep);

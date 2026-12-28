@@ -168,7 +168,7 @@ async function run(base, out) {
   check('drag swaps airspeed and altimeter', swapped[asi] === 'altimeter' && swapped[asi + 2] === 'airspeed', JSON.stringify(swapped.slice(0, 5)));
 
   // ---- 8. presets at two window sizes: no page scrolling, screenshots
-  const counts = { 'glass-trainer': 7, 'classic-trainer': 16, 'six-pack': 6, trainer: 11, compact: 9, single: 1, wide: 9 };
+  const counts = { 'glass-trainer': 10, 'classic-trainer': 16, 'six-pack': 6, trainer: 11, compact: 9, single: 1, wide: 9 };
   for (const [w, h] of [[1440, 760], [1280, 700]]) {
     await page.setViewportSize({ width: w, height: h });
     for (const [key, n] of Object.entries(counts)) {
@@ -201,6 +201,93 @@ async function run(base, out) {
   const ap = await page.evaluate(() => ({ on: demo.flight.state.apOn, hdg: demo.flight.state.apHdg, nav: demo.flight.state.apNav }));
   check('autopilot HDG key: engages HDG mode in the pretend flight', ap.on === 1 && ap.hdg === 1 && ap.nav === 0, JSON.stringify(ap));
   await page.evaluate(() => demo.flight.apply({ apHdg: 0, apNav: 1 }));
+  // glass trainer fills the panel area at 1440 x 760: little empty space below the dashboard
+  const fill = await page.evaluate(() => { const p = document.getElementById('panel').getBoundingClientRect(), r = demo.cockpit.root.getBoundingClientRect(); return { gap: Math.round(p.bottom - r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; });
+  check('glass trainer at 1440x760: under 60 px empty below the panel', fill.gap < 60, JSON.stringify(fill));
+
+  // elevator trim: the pretend pilot trims until a person turns the knob; then it is theirs until the layout changes
+  check('trim owner starts as the autopilot', (await page.textContent('#trimOwner')) === 'trim: autopilot');
+  const ek = await page.evaluate(async () => { const { controlsOf } = await import('./src/index.js'); const c = controlsOf('trim').find((k) => k.id === 'elevator'); return [c.x, c.y]; });
+  [x, y] = await pointOf('trim', ...ek);
+  await page.keyboard.down('Shift'); await page.mouse.click(x - 4, y); await page.keyboard.up('Shift');
+  await wait();
+  const mine = await page.evaluate(() => demo.flight.state.elevatorTrim);
+  await page.evaluate(() => { for (let i = 0; i < 60 * 90; i++) demo.flight.step(1 / 60); demo.cockpit.update(demo.flight.state); });
+  await wait();
+  const trimNow = await page.evaluate(() => ({ t: demo.flight.state.elevatorTrim, owner: document.getElementById('trimOwner').textContent }));
+  check('turning the elevator trim knob hands trim to the person ("trim: you"); 90 s later it is unchanged', trimNow.owner === 'trim: you' && trimNow.t === mine, JSON.stringify({ mine, ...trimNow }));
+  await page.selectOption('#preset', 'classic-trainer');
+  await page.selectOption('#preset', 'glass-trainer');
+  await wait();
+  check('a new preset gives trim back ("trim: autopilot")', (await page.textContent('#trimOwner')) === 'trim: autopilot');
+
+  // ---- landing gear lights (Lewis: "landing lights are green when wheels are up"): classic trainer + gear lights,
+  // in cruise with the gear up; the handle is a person's from the first click
+  await page.selectOption('#preset', 'classic-trainer');
+  await page.selectOption('#addType', 'gear-lights');
+  await page.click('#addGauge');
+  await wait();
+  await fastForward("f.phaseName === 'cruise' && f.phaseTime > 5");
+  await wait();
+  const lamp = (name) => page.evaluate(async (name) => {
+    const { LAMPS } = await import('./src/gauges/gear-lights.js');
+    const { frameOf } = await import('./src/index.js');
+    const c = demo.cockpit.canvases.find((k) => k.dataset.type === 'gear-lights');
+    const f = frameOf('gear-lights'), [ux, uy] = LAMPS[name];
+    const s = Math.min(c.width / f.width, c.height / f.height);
+    const d = c.getContext('2d').getImageData(Math.round(c.width / 2 + (ux - f.width / 2) * s), Math.round(c.height / 2 + (uy - f.height / 2) * s), 1, 1).data;
+    return [d[0], d[1], d[2]];
+  }, name);
+  const isGreen = (p) => p[1] > 180 && p[0] < 120;
+  const isRed = (p) => p[0] > 200 && p[1] < 100;
+  const isDark = (p) => Math.max(...p) < 60 && Math.max(...p) - Math.min(...p) < 15;     // dark and gray, not dim green
+  const lamps = async () => ({ nose: await lamp('nose'), left: await lamp('left'), right: await lamp('right'), transit: await lamp('transit') });
+  const stepGear = (s) => page.evaluate((s) => { for (let i = 0; i < s * 60; i++) demo.flight.step(1 / 60); demo.cockpit.update(demo.flight.state); demo.cockpit.render(); return [demo.flight.state.gearNose, demo.flight.state.gearLeft, demo.flight.state.gearHandle]; }, s);
+  await page.evaluate(() => demo.cockpit.render());
+  let L = await lamps();
+  check('cruise, gear up: three greens dark (gray), red dark', ['nose', 'left', 'right', 'transit'].every((k) => isDark(L[k])), JSON.stringify(L));
+  const handle = await page.evaluate(async () => { const { controlsOf } = await import('./src/index.js'); const c = controlsOf('gear-lights')[0]; return [c.x, c.y]; });
+  [x, y] = await pointOf('gear-lights', ...handle);
+  await page.mouse.click(x, y);                                 // handle DOWN
+  check('clicking the gear handle puts it down', (await page.evaluate(() => demo.flight.state.gearHandle)) === 1);
+  await stepGear(2); await wait();
+  L = await lamps();
+  check('handle down, 2 s: red IN TRANSIT lit, no green yet', isRed(L.transit) && !isGreen(L.nose) && !isGreen(L.left) && !isGreen(L.right), JSON.stringify(L));
+  await page.screenshot({ path: `${out}/gear-transit.png`, clip: await page.evaluate(() => { const r = demo.cockpit.canvases.find((k) => k.dataset.type === 'gear-lights').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }) });
+  let legs = await stepGear(7); await wait();
+  L = await lamps();
+  check('handle down, 9 s: three green, red off', isGreen(L.nose) && isGreen(L.left) && isGreen(L.right) && isDark(L.transit), JSON.stringify({ L, legs }));
+  await page.screenshot({ path: `${out}/gear-down.png`, clip: await page.evaluate(() => { const r = demo.cockpit.canvases.find((k) => k.dataset.type === 'gear-lights').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }) });
+  check('gear owner after a click: "gear: you"', (await page.textContent('#gearOwner')) === 'gear: you');
+  await page.mouse.click(x, y);                                 // handle UP
+  check('clicking the gear handle again puts it up', (await page.evaluate(() => demo.flight.state.gearHandle)) === 0);
+  await stepGear(2); await wait();
+  L = await lamps();
+  check('handle up, 2 s: red lit, greens dark', isRed(L.transit) && ['nose', 'left', 'right'].every((k) => isDark(L[k])), JSON.stringify(L));
+  legs = await stepGear(7); await wait();
+  L = await lamps();
+  check('handle up, 9 s: all three greens and the red dark', ['nose', 'left', 'right', 'transit'].every((k) => isDark(L[k])) && legs[0] === 0 && legs[1] === 0, JSON.stringify({ L, legs }));
+  await page.screenshot({ path: `${out}/gear-up.png`, clip: await page.evaluate(() => { const r = demo.cockpit.canvases.find((k) => k.dataset.type === 'gear-lights').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }) });
+  const appr = await fastForward("f.phaseName === 'approach' && f.phaseTime > 20");
+  check('on approach the pretend pilot does not override the person\'s handle (stays up)', appr.gearHandle === 0 && appr.gearNose === 0, JSON.stringify({ phase: appr.phase, h: appr.gearHandle, n: appr.gearNose }));
+  const gm = await page.evaluate(() => { demo.view3d.set(demo.flight); demo.view3d.render(0.02); return demo.view3d.state.model.gear; });
+  check('3D Needle (retractable) gets the same gear state: up', gm.nose === 0 && gm.left === 0 && gm.right === 0, JSON.stringify(gm));
+  await page.selectOption('#preset', 'glass-trainer');
+  await wait();
+  check('a new preset gives the gear back ("gear: autopilot")', (await page.textContent('#gearOwner')) === 'gear: autopilot');
+
+  // the 3D airplane: each avionics bus and light follows its own switch
+  const buses = await page.evaluate(() => {
+    const out = [];
+    for (const [a1, a2] of [[1, 0], [0, 1], [1, 1]]) {
+      demo.flight.apply({ master: 1, avionics1: a1, avionics2: a2, beacon: a1, strobe: a2 });
+      demo.view3d.set(demo.flight); demo.view3d.render(0.02);
+      const m = demo.view3d.state.model;
+      out.push([m.avionicsBus1, m.avionicsBus2, m.lights.beacon, m.lights.strobe]);
+    }
+    return out;
+  });
+  check('3D model: AVIONICS 1 -> bus 1 only, AVIONICS 2 -> bus 2 only, beacon and strobe each their own', JSON.stringify(buses) === JSON.stringify([[true, false, true, false], [false, true, false, true], [true, true, true, true]]), JSON.stringify(buses));
 
   // ---- 9. size (in the dialog), then fit and follow the container
   await page.selectOption('#preset', 'compact');
@@ -216,7 +303,7 @@ async function run(base, out) {
   await wait();
   const wide = await page.evaluate(() => demo.cockpit.layout.width);
   await page.evaluate(() => { document.getElementById('panelBox').style.width = '420px'; });
-  await wait(500);
+  await page.waitForFunction(() => demo.cockpit.layout.width === 420, null, { timeout: 8000 }).catch(() => {});
   const narrow = await page.evaluate(() => [demo.cockpit.layout.width, demo.cockpit.layout.height]);
   check('fit follows the container (wide -> 420 px, same shape)', wide > 600 && narrow[0] === 420 && Math.abs(narrow[1] - 420 * 300 / 500) <= 1, JSON.stringify({ wide, narrow }));
   await page.evaluate(() => { document.getElementById('panelBox').style.width = ''; });

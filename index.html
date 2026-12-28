@@ -5,42 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AvioWeave Cockpit demo</title>
   <link rel="stylesheet" href="demo/style.css">
+  <script type="importmap">{ "imports": { "three": "./demo/vendor/three.module.min.js" } }</script>
 </head>
 <body>
   <header>
     <h1>AvioWeave Cockpit</h1>
-    <p>Flight gauges for the web page, laid out from a small JSON config. A pretend flight moves the needles.
-       <b>Click a gauge</b> to learn what it shows; <b>drag one onto another</b> to swap them.
-       Change the columns, rows, size or gauges below, or edit the JSON on the right.</p>
+    <p><b>Click a gauge</b> to learn it. <b>Click or scroll a knob</b> to turn it (left half down, right half up,
+       Shift = big steps). <b>Drag a gauge</b> onto another to swap.</p>
   </header>
 
   <section class="controls" aria-label="Layout controls">
-    <label>Layout
-      <select id="preset"></select>
-    </label>
+    <label>Layout <select id="preset"></select></label>
     <label title="How many gauges side by side">Columns <input id="columns" type="number" min="1" max="12"></label>
     <label title="How many rows of gauges; leave empty to grow as needed">Rows <input id="rows" type="number" min="1" max="12" placeholder="auto"></label>
     <select id="addType" aria-label="Gauge to add"></select>
     <button id="addGauge" type="button">Add gauge</button>
     <button id="removeGauge" type="button" title="Click a gauge first">Remove selected</button>
+    <button id="openJson" type="button">Size and JSON</button>
+    <span id="layoutError" class="error" role="alert"></span>
   </section>
-  <section class="controls" aria-label="Size and flight controls">
-    <label>Width <input id="width" type="number" min="80" max="4000" step="10"> px</label>
-    <label>Height <input id="height" type="number" min="60" max="4000" step="10"> px</label>
-    <button id="applySize" type="button">Set size</button>
-    <button id="fitSize" type="button" title="Keep the shape, fill the page width">Fit page width</button>
-    <span class="spacer"></span>
-    <button id="pause" type="button">Pause</button>
-    <label>Speed
-      <select id="speed">
-        <option value="1">1x</option>
-        <option value="4" selected>4x</option>
-        <option value="10">10x</option>
-      </select>
-    </label>
-    <span id="phase" class="phase"></span>
-  </section>
-  <p id="layoutError" class="error" role="alert"></p>
 
   <main>
     <div id="panelBox" class="panel-box">
@@ -48,26 +31,65 @@
     </div>
 
     <aside>
+      <div id="view3d" class="view3d">
+        <canvas id="plane3d" aria-label="3D view of the airplane flying the same pretend flight"></canvas>
+        <p class="nogl" hidden>3D view off. Turn it on below (needs WebGL).</p>
+      </div>
+      <fieldset class="flight">
+        <legend>Pretend flight</legend>
+        <div class="row">
+          <button id="pause" type="button">Pause</button>
+          <label>Speed
+            <select id="speed">
+              <option value="1">1x</option>
+              <option value="4" selected>4x</option>
+              <option value="10">10x</option>
+            </select>
+          </label>
+          <span id="phase" class="phase"></span>
+        </div>
+        <div class="row">
+          <label title="Rudder trim: set it to the right to center the ball in the climb">Rudder trim
+            <input id="rudderTrim" type="range" min="-100" max="100" step="5" value="0"></label>
+          <output id="rudderTrimOut">0</output>
+          <label><input id="show3d" type="checkbox" checked> 3D</label>
+          <select id="camera" aria-label="3D camera">
+            <option value="chase">Chase</option>
+            <option value="high">High</option>
+            <option value="side">Wingtip</option>
+          </select>
+        </div>
+        <p id="hint" class="hint"></p>
+      </fieldset>
       <section id="aboutBox" class="card">
         <h2 id="aboutTitle">Click a gauge</h2>
         <p id="aboutText">Each gauge explains itself here: what it shows, why a pilot cares, and how to read it.</p>
         <table id="aboutValues"></table>
       </section>
-
-      <section class="card">
-        <h2>Dashboard config (JSON)</h2>
-        <textarea id="json" spellcheck="false" rows="16"></textarea>
-        <div class="row">
-          <button id="applyJson" type="button">Apply JSON</button>
-          <span id="jsonError" class="error" role="alert"></span>
-        </div>
-      </section>
     </aside>
   </main>
 
+  <dialog id="jsonDialog">
+    <h2>Size</h2>
+    <div class="row">
+      <label>Width <input id="width" type="number" min="80" max="4000" step="10"> px</label>
+      <label>Height <input id="height" type="number" min="60" max="4000" step="10"> px</label>
+      <button id="applySize" type="button">Set size</button>
+      <button id="fitSize" type="button" title="Keep the shape, fit the space">Fit the space</button>
+    </div>
+    <p class="hint">Or drag the bottom-right corner of the dashboard's box: the gauges re-flow.</p>
+    <h2>Dashboard config (JSON)</h2>
+    <textarea id="json" spellcheck="false" rows="22"></textarea>
+    <div class="row">
+      <button id="applyJson" type="button">Apply JSON</button>
+      <button id="closeJson" type="button">Close</button>
+      <span id="jsonError" class="error" role="alert"></span>
+    </div>
+  </dialog>
+
   <footer>
-    Gauge explanations follow the FAA <i>Pilot's Handbook of Aeronautical Knowledge</i> (FAA-H-8083-25C),
-    chapter 8, Flight Instruments. MIT license. Not for real navigation.
+    Explanations follow the FAA <i>Pilot's Handbook of Aeronautical Knowledge</i> (FAA-H-8083-25C, chapters 5 and 8) and
+    <i>Instrument Flying Handbook</i> (FAA-H-8083-15B). Map and names are fictional. MIT license. Not for real navigation.
   </footer>
 
   <script type="module" src="demo/main.js"></script>

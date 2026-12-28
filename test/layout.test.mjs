@@ -97,10 +97,16 @@ test('swapGauges trades what is drawn, keeps the places', () => {
   assert.deepEqual(a, b);
 });
 
-test('eleven built-in gauges are registered', () => {
-  assert.deepEqual(Object.keys(GAUGES).sort(), [
-    'airspeed', 'altimeter', 'attitude', 'clock', 'flaps', 'fuel', 'heading', 'oil', 'tachometer', 'turn-coordinator', 'vertical-speed',
-  ]);
+test('the 0.1.0 gauges are still registered under the same names', () => {
+  for (const t of ['airspeed', 'altimeter', 'attitude', 'clock', 'flaps', 'fuel', 'heading', 'oil', 'tachometer', 'turn-coordinator', 'vertical-speed']) assert.ok(GAUGES[t], t);
+  assert.equal(Object.keys(GAUGES).length, 29);
+});
+
+test('contain mode: a room height shrinks an aspect layout but never an exact size', () => {
+  const a = computeLayout(normalizeConfig({ size: { aspect: '2:1' }, gauges: ['clock'] }), { width: 1000, height: 300 });
+  assert.deepEqual([a.width, a.height], [600, 300]);
+  const b = computeLayout(normalizeConfig({ size: { width: 500, height: 400 }, gauges: ['clock'] }), { width: 1000, height: 300 });
+  assert.deepEqual([b.width, b.height], [500, 400]);
 });
 
 test('package.json version matches VERSION in src/index.js', () => {

@@ -2,7 +2,7 @@
 //
 // Uses pointer events, so it works with a mouse, a pen or a finger. The library itself knows nothing about
 // dragging: this file only asks the cockpit which gauge is under the pointer (cockpit.indexAt) and then
-// hands a new config to cockpit.setConfig().
+// hands a new config to cockpit.setConfig(). A press on a knob or button is left to the cockpit (no drag).
 
 export function enableDragSwap(getCockpit, { onSwap, onSelect }) {
   let from = -1;
@@ -12,6 +12,7 @@ export function enableDragSwap(getCockpit, { onSwap, onSelect }) {
   document.addEventListener('pointerdown', (e) => {
     const cockpit = getCockpit();
     if (!e.target.classList?.contains('avw-gauge') || !cockpit.root.contains(e.target)) return;
+    if (cockpit.controlAt(e.clientX, e.clientY)) return;          // a knob: the cockpit turns it on click
     from = Number(e.target.dataset.index);
     canvasAt(from).classList.add('dragging');
     e.preventDefault();

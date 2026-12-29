@@ -6,6 +6,8 @@ AvioWeave Cockpit. Part of the AvioWeave family of browser-based flight simulato
 collection of open-source libraries that connects physical flight simulator hardware to web browsers, enabling
 cross-platform cockpit integration without manufacturer-specific desktop software.
 
+**See the family together:** [AvioWeave Sim](https://github.com/lewismoten/avioweave-sim) is a browser sim where you drive and fly a real county (Warren County, Virginia). Live demo: https://lewismoten.github.io/avioweave-sim/
+
 This member is the on-screen part of the cockpit: a **dashboard of flight instruments** drawn in a web page. You
 choose how big it is and which instruments go where (a classic trainer's six pack, a modern glass panel, one big
 gauge, a long row for a wide screen...) in a small JSON config, then feed it plain numbers (airspeed, altitude,

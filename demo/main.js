@@ -1,8 +1,8 @@
 // main.js - wires the demo page together: presets, size, JSON editor, drag-to-swap, knobs, the pretend flight and
 // the optional 3D view.
 //
-// Address options: ?preset=glass-trainer (any preset key), ?flat=1 (no 3D view), ?view=yoke or #yoke (opens the
-// 3D control wheel view).
+// Address options: ?preset=glass-trainer (any preset key), ?flat=1 (no 3D view), ?view=controls or #controls (opens
+// the 3D cockpit controls view; the 0.3.0 names ?view=yoke and #yoke still work).
 
 import { mount, PRESETS, swapGauges, GAUGES } from '../src/index.js';
 import { headingIndicatorReading, angleDiff } from '../src/nav.js';
@@ -223,25 +223,53 @@ async function startYoke() {
 }
 const pct = (v) => Math.round(v * 100);
 const dirWord = (deg) => (Math.abs(deg) < 0.2 ? 'level' : deg > 0 ? 'up' : 'down');
+const PART_LABELS = { yoke: 'Wheel', throttle: 'Throttle', prop: 'Prop', mixture: 'Mixture', carbHeat: 'Carb heat', flaps: 'Flaps', trim: 'Trim', pedals: 'Pedals' };
+const plungerWord = (k, v) => ({ throttle: ['idle', 'full'], prop: ['low rpm', 'high rpm'], mixture: ['cutoff', 'full rich'], carbHeat: ['hot', 'cold'] })[k][v > 0.97 ? 1 : v < 0.03 ? 0 : 2] ?? `${pct(v)} % in`;
+const setText = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 function showYoke(info) {
-  if ($('yokeCaption').textContent !== info.caption) $('yokeCaption').textContent = info.caption;
+  setText('yokeCaption', info.caption);
   if (info.source !== 'sliders' && info.source !== 'keys') { $('yokePitch').value = pct(info.pitch); $('yokeRoll').value = pct(info.roll); }
-  $('yokePitchOut').textContent = pct(info.pitch);
-  $('yokeRollOut').textContent = pct(info.roll);
-  $('yokeSource').textContent = info.source;
+  setText('yokePitchOut', String(pct(info.pitch)));
+  setText('yokeRollOut', String(pct(info.roll)));
+  setText('yokeSource', info.source);
   $('yokeAnimate').setAttribute('aria-pressed', String(info.animating));
-  $('yokeAnimate').textContent = info.animating ? 'Stop' : 'Animate';
-  const e = info.surfaceDeg.elevator, a = info.surfaceDeg.aileron;   // aileron + = right aileron up, left down
+  setText('yokeAnimate', info.animating ? 'Stop' : 'Animate');
+  // the other parts: outputs, sliders that follow when something else moved the part, Animate buttons
+  const src = info.partSource, manual = (p) => src[p] === 'sliders';
+  for (const k of ['throttle', 'prop', 'mixture', 'carbHeat']) {
+    const id = 'part' + k[0].toUpperCase() + k.slice(1), v = info.engine[k];
+    if (!manual(k)) $(id).value = pct(v);
+    setText(id + 'Out', plungerWord(k, v));
+  }
+  if (!manual('flaps')) $('partFlaps').value = info.flaps.target ?? info.flaps.notch;
+  if ($('flapStyle').value !== info.flapStyle) $('flapStyle').value = info.flapStyle;
+  setText('partFlapsOut', `${Math.round(info.flaps.deg)}\u00b0`);
+  setText('flapSwitchOut', info.flapStyle === 'lever' ? `lever ${info.flaps.leverDeg.toFixed(0)}\u00b0` : info.flaps.command > 0 ? 'DOWN' : info.flaps.command < 0 ? 'UP' : 'center');
+  if (!manual('trim')) $('partTrim').value = pct(info.trim);
+  setText('partTrimOut', Math.abs(info.trim) < 0.03 ? 'neutral' : `${info.trim > 0 ? 'up' : 'down'} ${pct(Math.abs(info.trim))}`);
+  if (!manual('pedals')) { $('partYaw').value = pct(info.pedals.yaw); $('partBrakeLeft').value = pct(info.pedals.brakeLeft); $('partBrakeRight').value = pct(info.pedals.brakeRight); }
+  setText('partYawOut', Math.abs(info.pedals.yaw) < 0.02 ? 'even' : `${info.pedals.yaw < 0 ? 'left' : 'right'} ${pct(Math.abs(info.pedals.yaw))}`);
+  setText('partBrakesOut', info.pedals.brakeLeft + info.pedals.brakeRight < 0.02 ? 'off' : `${pct(info.pedals.brakeLeft)} / ${pct(info.pedals.brakeRight)}`);
+  for (const b of document.querySelectorAll('button.anim')) { const on = !!info.partAnimating[b.dataset.anim]; b.setAttribute('aria-pressed', String(on)); setText2(b, on ? 'Stop' : 'Animate'); }
+  // one caption per part
+  const caps = Object.entries(info.captions).map(([k, c]) => `<li${k === info.lastPart ? ' class="now"' : ''}><b>${PART_LABELS[k]}:</b> ${c}</li>`).join('');
+  if ($('partCaptions').innerHTML !== caps) $('partCaptions').innerHTML = caps;
+  const e = info.surfaceDeg.elevator, a = info.surfaceDeg.aileron, r = info.needle.rudderDeg;   // aileron + = right aileron up, left down
   const rows = [
     ['Column', `${info.travelCm >= 0 ? 'back' : 'forward'} ${Math.abs(info.travelCm).toFixed(1)} cm`],
     ['Wheel', `${Math.abs(info.rollDeg).toFixed(0)}\u00b0 ${info.rollDeg < -0.5 ? 'left' : info.rollDeg > 0.5 ? 'right' : ''}`],
     ['Elevator', `${Math.abs(e).toFixed(1)}\u00b0 ${dirWord(e)}`],
     ['Left aileron', `${Math.abs(a).toFixed(1)}\u00b0 ${dirWord(-a)}`],
     ['Right aileron', `${Math.abs(a).toFixed(1)}\u00b0 ${dirWord(a)}`],
+    ['Rudder', `${Math.abs(r).toFixed(1)}\u00b0 ${Math.abs(r) < 0.2 ? 'centered' : r > 0 ? 'right' : 'left'}`],
+    ['Flaps', `${info.needle.flapDeg.toFixed(1)}\u00b0 down`],
+    ['Trim tab', `${Math.abs(info.needle.tabDeg).toFixed(1)}\u00b0 ${Math.abs(info.needle.tabDeg) < 0.2 ? 'level' : info.needle.tabDeg > 0 ? 'down' : 'up'}`],
+    ['Propeller', `${Math.round(info.needle.rpm)} rpm`],
   ];
   const html = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
   if ($('yokeValues').innerHTML !== html) $('yokeValues').innerHTML = html;
 }
+function setText2(el, t) { if (el.textContent !== t) el.textContent = t; }
 function showView(name) {
   viewName = name === 'yoke' ? 'yoke' : 'dash';
   const yoke = viewName === 'yoke';
@@ -254,26 +282,63 @@ function showView(name) {
   else { yokeView?.stop(); if ($('show3d').checked) view3d?.start(); }
   window.demo.view = viewName;
 }
-$('viewDash').onclick = () => { showView('dash'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]view=yoke/, '')); };
-$('viewYoke').onclick = () => { showView('yoke'); history.replaceState(null, '', '#yoke'); };
+$('viewDash').onclick = () => { showView('dash'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]view=(yoke|controls)/, '')); };
+$('viewYoke').onclick = () => { showView('yoke'); history.replaceState(null, '', '#controls'); };
 const fromSliders = () => yokeView?.set({ pitch: $('yokePitch').value / 100, roll: $('yokeRoll').value / 100 }, 'sliders');
 $('yokePitch').oninput = fromSliders;
 $('yokeRoll').oninput = fromSliders;
 $('yokeAnimate').onclick = () => yokeView?.animate();
 $('yokeCenter').onclick = () => { $('yokePitch').value = 0; $('yokeRoll').value = 0; fromSliders(); };
 $('yokeCamera').onchange = () => yokeView?.setView($('yokeCamera').value);
-// arrow keys while the wheel view is open (not while typing in a box or moving a slider)
+// the other parts' sliders, Animate buttons, flap style and the flap switch's hold buttons
+function partFromSlider(el, from = 'sliders') {
+  const k = el.dataset.part, v = +el.value;
+  if (k === 'flaps') yokeView?.setPart('flaps', v, from);
+  else if (k === 'trim') yokeView?.setPart('trim', v / 100, from);
+  else if (k === 'yaw' || k === 'brakeLeft' || k === 'brakeRight') yokeView?.setPart('pedals', { [k]: v / 100 }, from);
+  else yokeView?.setPart(k, v / 100, from);
+}
+for (const el of document.querySelectorAll('#yoke input[data-part]')) el.oninput = () => partFromSlider(el);
+for (const b of document.querySelectorAll('#yoke button.anim')) b.onclick = () => yokeView?.animatePart(b.dataset.anim);
+$('flapStyle').onchange = () => yokeView?.setFlapStyle($('flapStyle').value);
+for (const [id, c] of [['flapUp', -1], ['flapDown', 1]]) {
+  const b = $(id);
+  b.onpointerdown = (e) => { b.setPointerCapture?.(e.pointerId); b.setAttribute('aria-pressed', 'true'); yokeView?.flapSwitchHold(c); };
+  b.onpointerup = b.onpointercancel = () => { b.setAttribute('aria-pressed', 'false'); yokeView?.flapSwitchHold(0); };
+}
+// keys while the 3D view is open (not while typing in a box or moving a slider)
+const held = new Set();
+function brakeKeys() { if (!yokeView) return; yokeView.setPart('pedals', { brakeLeft: held.has(',') || held.has('b') ? 1 : 0, brakeRight: held.has('.') || held.has('b') ? 1 : 0 }, 'keys'); }
+document.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (held.delete(k) && viewName === 'yoke') brakeKeys(); });
 document.addEventListener('keydown', (e) => {
   if (viewName !== 'yoke' || !yokeView || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('input, select, textarea, dialog')) return;
   const s = yokeView.animating ? yokeView.yoke.state : yokeView.input, k = e.shiftKey ? 0.25 : 0.1;
+  const P = yokeView.partInput, key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const part = (name, v) => { e.preventDefault(); yokeView.setPart(name, Math.round(Math.max(name === 'trim' ? -1 : 0, Math.min(1, v)) * 100) / 100, 'keys'); };
+  const live = (name) => (yokeView.partAnimating(name) ? (name === 'trim' ? yokeView.trim.value : yokeView.engine.parts[name]?.value ?? P[name]) : P[name]);
+  switch (key) {
+    case 'PageUp': return part('throttle', live('throttle') + k);
+    case 'PageDown': return part('throttle', live('throttle') - k);
+    case 'p': return part('prop', live('prop') + k);
+    case 'o': return part('prop', live('prop') - k);
+    case 'r': return part('mixture', live('mixture') + k);
+    case 'l': return part('mixture', live('mixture') - k);
+    case 'h': return part('carbHeat', live('carbHeat') > 0.5 ? 0 : 1);
+    case 'Home': return part('trim', live('trim') - k);
+    case 'End': return part('trim', live('trim') + k);
+    case '[': case ']': { e.preventDefault(); const f = yokeView.flap; f.notch(key === ']' ? 1 : -1); yokeView.setPart('flaps', f.state.target ?? f.deg, 'keys'); return; }
+    case 'z': case 'x': { e.preventDefault(); const y = yokeView.partAnimating('pedals') ? yokeView.pedals.state.yaw : P.yaw; yokeView.setPart('pedals', { yaw: Math.round(Math.max(-1, Math.min(1, y + (key === 'x' ? k : -k))) * 100) / 100 }, 'keys'); return; }
+    case ',': case '.': case 'b': e.preventDefault(); if (!e.repeat) { held.add(key); brakeKeys(); } return;
+    default: break;
+  }
   let pitch = s.pitch, roll = s.roll;
   if (e.key === 'ArrowDown') pitch += k;            // pull back
   else if (e.key === 'ArrowUp') pitch -= k;         // push forward
   else if (e.key === 'ArrowLeft') roll -= k;
   else if (e.key === 'ArrowRight') roll += k;
-  else if (e.key === 'c' || e.key === 'C') { pitch = 0; roll = 0; }
-  else if (e.key === 'a' || e.key === 'A') { yokeView.animate(); return; }
+  else if (key === 'c') { pitch = 0; roll = 0; }
+  else if (key === 'a') { yokeView.animate(); return; }
   else return;
   e.preventDefault();
   pitch = Math.max(-1, Math.min(1, Math.round(pitch * 100) / 100)); roll = Math.max(-1, Math.min(1, Math.round(roll * 100) / 100));
@@ -282,4 +347,4 @@ document.addEventListener('keydown', (e) => {
 });
 window.demo.showView = showView;
 window.demo.startYoke = startYoke;
-if (params.get('view') === 'yoke' || location.hash === '#yoke') showView('yoke');
+if (['yoke', 'controls'].includes(params.get('view')) || ['#yoke', '#controls'].includes(location.hash)) showView('yoke');

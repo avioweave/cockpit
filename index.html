@@ -12,7 +12,7 @@
     <h1>AvioWeave Cockpit</h1>
     <nav class="views" aria-label="Demo views">
       <button id="viewDash" type="button" aria-pressed="true">Dashboard</button>
-      <button id="viewYoke" type="button" aria-pressed="false">Control wheel (3D)</button>
+      <button id="viewYoke" type="button" aria-pressed="false">Cockpit controls (3D)</button>
     </nav>
     <p><b>Click a gauge</b> to learn it. <b>Click or scroll a knob</b> to turn it (left half down, right half up,
        Shift = big steps). <b>Drag a gauge</b> onto another to swap.</p>
@@ -75,12 +75,12 @@
     </aside>
   </main>
 
-  <section id="yoke" class="yoke-view" aria-label="3D control wheel" hidden>
+  <section id="yoke" class="yoke-view" aria-label="3D cockpit controls" hidden>
     <div class="yoke-stage">
       <div class="yoke-box">
-        <canvas id="yoke3d" aria-label="3D control wheel in front of a panel edge"></canvas>
-        <canvas id="yokeInset" class="yoke-inset" aria-label="The airplane: its elevator and ailerons follow the wheel"></canvas>
-        <p class="nogl" hidden>The 3D control wheel needs WebGL.</p>
+        <canvas id="yoke3d" aria-label="3D cockpit controls: control wheel, engine knobs, flap control, trim wheel and rudder pedals on a panel section"></canvas>
+        <canvas id="yokeInset" class="yoke-inset" aria-label="The airplane: its control surfaces, flaps, trim tab and propeller follow the controls"></canvas>
+        <p class="nogl" hidden>The 3D cockpit controls need WebGL.</p>
       </div>
       <p id="yokeCaption" class="yoke-caption" role="status">Centered: the elevator and ailerons line up with the tail and the wings.</p>
     </div>
@@ -101,23 +101,45 @@
           <button id="yokeAnimate" type="button" aria-pressed="false">Animate</button>
           <button id="yokeCenter" type="button">Center</button>
           <select id="yokeCamera" aria-label="Camera">
-            <option value="quarter">3/4 view</option>
+            <option value="console">Whole console</option>
+            <option value="quarter">Wheel 3/4</option>
             <option value="pilot">Pilot's seat</option>
-            <option value="side">From the left</option>
+            <option value="side">Wheel from the left</option>
+            <option value="engine">Engine knobs</option>
+            <option value="flaps">Flap control</option>
+            <option value="trim">Trim wheel</option>
+            <option value="pedals">Rudder pedals</option>
           </select>
           <span id="yokeSource" class="owner">sliders</span>
         </div>
-        <p class="hint">Keys: Down arrow pulls back, Up pushes forward, Left/Right turn, C centers, A animates; a
-          gamepad's left stick works too. Drag to look around, scroll to zoom, Shift-drag to pan, double-click to reset.</p>
+      </fieldset>
+      <fieldset class="flight">
+        <legend>Engine, flaps, trim, pedals</legend>
+        <table class="parts">
+          <tr><th><label for="partThrottle" title="In = full throttle, out = idle">Throttle</label></th><td><input id="partThrottle" data-part="throttle" type="range" min="0" max="100" step="1" value="0"></td><td><output id="partThrottleOut">idle</output></td><td><button type="button" class="anim" data-anim="throttle" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><label for="partProp" title="In = high rpm, out = low rpm">Prop</label></th><td><input id="partProp" data-part="prop" type="range" min="0" max="100" step="1" value="100"></td><td><output id="partPropOut">high rpm</output></td><td><button type="button" class="anim" data-anim="prop" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><label for="partMixture" title="In = full rich, all the way out = idle cutoff">Mixture</label></th><td><input id="partMixture" data-part="mixture" type="range" min="0" max="100" step="1" value="100"></td><td><output id="partMixtureOut">full rich</output></td><td><button type="button" class="anim" data-anim="mixture" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><label for="partCarbHeat" title="In = cold (off), out = hot (on)">Carb heat</label></th><td><input id="partCarbHeat" data-part="carbHeat" type="range" min="0" max="100" step="1" value="100"></td><td><output id="partCarbHeatOut">cold</output></td><td><button type="button" class="anim" data-anim="carbHeat" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><label for="partFlaps" title="Preselect: the switch runs the flaps to the mark and centers">Flaps</label></th><td><input id="partFlaps" data-part="flaps" type="range" min="0" max="30" step="10" value="0"></td><td><output id="partFlapsOut">0&deg;</output></td><td><button type="button" class="anim" data-anim="flaps" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><select id="flapStyle" aria-label="Flap control style"><option value="switch">switch</option><option value="lever">lever</option></select></th><td colspan="3" class="hold"><button id="flapUp" type="button" title="Hold the switch UP">UP</button> <button id="flapDown" type="button" title="Hold the switch DOWN">DOWN</button> <span id="flapSwitchOut" class="owner">center</span></td></tr>
+          <tr><th><label for="partTrim" title="+ = nose up (the wheel's top rolls aft)">Trim</label></th><td><input id="partTrim" data-part="trim" type="range" min="-100" max="100" step="1" value="0"></td><td><output id="partTrimOut">neutral</output></td><td><button type="button" class="anim" data-anim="trim" aria-pressed="false">Animate</button></td></tr>
+          <tr><th><label for="partYaw" title="+ = right pedal forward (nose right)">Rudder</label></th><td><input id="partYaw" data-part="yaw" type="range" min="-100" max="100" step="1" value="0"></td><td><output id="partYawOut">even</output></td><td><button type="button" class="anim" data-anim="pedals" aria-pressed="false">Animate</button></td></tr>
+          <tr><th>Brakes</th><td colspan="2" class="brakes"><label title="Left toe brake">L <input id="partBrakeLeft" data-part="brakeLeft" type="range" min="0" max="100" step="1" value="0"></label> <label title="Right toe brake">R <input id="partBrakeRight" data-part="brakeRight" type="range" min="0" max="100" step="1" value="0"></label></td><td><output id="partBrakesOut">off</output></td></tr>
+        </table>
+        <p class="hint">Keys: arrows move the wheel (C centers, A animates); PgUp/PgDn throttle in/out, P/O prop in/out,
+          R/L mixture rich/lean, H carb heat, [ / ] flaps up/down a notch, Home/End trim nose down/up, Z/X rudder,
+          hold , and . for the toe brakes (B both). Gamepad: left stick wheel, right stick rudder and throttle,
+          triggers brakes, bumpers flaps, d-pad trim. Drag to look, scroll to zoom, Shift-drag to pan.</p>
       </fieldset>
       <section class="card">
         <h2>What moves</h2>
+        <ul id="partCaptions" class="captions"></ul>
         <table id="yokeValues"></table>
-        <p>Pull back: the elevator's trailing edge goes up, the tail goes down, the nose rises. Turn left: the left
-          aileron goes up and the right one down, so the left wing drops and the airplane rolls left. The small view
-          (the AvioWeave Hangar's Needle) swings its surfaces 1.5 times further so you can see them.</p>
-        <p>Light-trainer sizes: 38 cm across the grips, a 3.2 cm column with 16 cm of travel (9 back, 7 forward), a
-          quarter turn each way. A physical yoke (AvioWeave Yoke) could drive it like the sliders do.</p>
+        <p>Each part is its own model (the library's <code>src/three</code>), built once and reused in other cockpits.
+          The small view (the AvioWeave Hangar's Needle) follows them: elevator, ailerons, rudder, flaps, trim tab and
+          the propeller's rpm; it swings its surfaces 1.5 times further so you can see them.</p>
+        <p>Light-trainer sizes: a 38 cm wheel with 16 cm of travel; plungers with about 8 cm of stroke; flaps 0, 10,
+          20, 30&deg;; a 22 cm trim wheel; pedals 32 cm apart with 8 cm of travel each way and toe brakes.</p>
       </section>
     </aside>
   </section>

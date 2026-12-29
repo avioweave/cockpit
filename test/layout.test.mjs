@@ -112,5 +112,5 @@ test('contain mode: a room height shrinks an aspect layout but never an exact si
 test('package.json version matches VERSION in src/index.js', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.version, VERSION);
-  assert.equal(pkg.name, '@lewismoten/avioweave-cockpit');
+  assert.equal(pkg.name, '@avioweave/cockpit');
 });
